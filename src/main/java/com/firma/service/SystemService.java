@@ -15,20 +15,41 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+/**
+ * SystemService je hlavni "mozkovna" aplikace.
+ *
+ * Tady je business logika:
+ * - pridavani, editace, mazani dat
+ * - jednoduche kontroly (napr. jestli existuje projekt nebo pracovnik)
+ * - ukladani do souboru po kazde zmene
+ */
 public class SystemService {
+    // Trida, ktera umi nacitat/ukladat data do souboru.
     private final FileDatabase fileDatabase;
+
+    // Objekt s celym stavem aplikace v pameti.
     private final SystemData data;
 
+    /**
+     * Pri startu service nacteme data ze souboru do pameti.
+     */
     public SystemService(FileDatabase fileDatabase) {
         this.fileDatabase = fileDatabase;
         this.data = fileDatabase.load();
     }
 
+    /**
+     * Mala pomocna metoda: ulozi aktualni data do souboru.
+     */
     private void save() {
         fileDatabase.save(data);
     }
 
+    /**
+     * Vytvori noveho pracovnika.
+     */
     public Employee addEmployee(String firstName, String lastName, String position, String contact) {
+        // Pouzijeme aktualni volne ID.
         Employee employee = new Employee(
             data.getNextEmployeeId(),
             firstName,
@@ -36,18 +57,29 @@ public class SystemService {
             position,
             contact
         );
+
+        // Posuneme pocitadlo dalsiho ID.
         data.setNextEmployeeId(data.getNextEmployeeId() + 1);
+
+        // Pridame do seznamu a ulozime.
         data.getEmployees().add(employee);
         save();
         return employee;
     }
 
+    /**
+     * Vrati vsechny pracovniky serazene podle ID.
+     */
     public List<Employee> getEmployees() {
         return data.getEmployees().stream()
             .sorted(Comparator.comparingInt(Employee::getId))
             .collect(Collectors.toList());
     }
 
+    /**
+     * Upravi pracovnika podle ID.
+     * Vraci true pokud se podarilo najit a upravit, jinak false.
+     */
     public boolean updateEmployee(int id, String firstName, String lastName, String position, String contact) {
         Optional<Employee> found = data.getEmployees().stream()
             .filter(e -> e.getId() == id)
@@ -66,16 +98,29 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Smaze pracovnika podle ID.
+     *
+     * Dulezite: cistime i navazane veci, aby nezustaly "visici" odkazy:
+     * - dochazka pracovnika
+     * - prirazeni v projektech
+     * - prirazeni na ukolech
+     */
     public boolean deleteEmployee(int id) {
         boolean removed = data.getEmployees().removeIf(e -> e.getId() == id);
         if (!removed) {
             return false;
         }
 
+        // Smazeme dochazku tohoto pracovnika.
         data.getAttendanceRecords().removeIf(r -> r.getEmployeeId() == id);
+
+        // Odebereme pracovnika z projektu.
         for (Project project : data.getProjects()) {
             project.getEmployeeIds().removeIf(empId -> empId == id);
         }
+
+        // U ukolu odpojime prirazeni (nastavime null).
         for (Task task : data.getTasks()) {
             if (task.getAssignedEmployeeId() != null && task.getAssignedEmployeeId() == id) {
                 task.setAssignedEmployeeId(null);
@@ -86,6 +131,9 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Prida skladovou polozku.
+     */
     public InventoryItem addInventoryItem(String name, String code, int quantity, String location, double price) {
         InventoryItem item = new InventoryItem(
             data.getNextInventoryId(),
@@ -101,12 +149,18 @@ public class SystemService {
         return item;
     }
 
+    /**
+     * Vrati vsechny skladove polozky serazene podle ID.
+     */
     public List<InventoryItem> getInventoryItems() {
         return data.getInventoryItems().stream()
             .sorted(Comparator.comparingInt(InventoryItem::getId))
             .collect(Collectors.toList());
     }
 
+    /**
+     * Upravi skladovou polozku podle ID.
+     */
     public boolean updateInventoryItem(int id, String name, String code, int quantity, String location, double price) {
         Optional<InventoryItem> found = data.getInventoryItems().stream()
             .filter(i -> i.getId() == id)
@@ -126,6 +180,9 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Smaze skladovou polozku podle ID.
+     */
     public boolean deleteInventoryItem(int id) {
         boolean removed = data.getInventoryItems().removeIf(i -> i.getId() == id);
         if (removed) {
@@ -134,6 +191,9 @@ public class SystemService {
         return removed;
     }
 
+    /**
+     * Prida novy projekt.
+     */
     public Project addProject(String name, String description) {
         Project project = new Project(data.getNextProjectId(), name, description);
         data.setNextProjectId(data.getNextProjectId() + 1);
@@ -142,12 +202,18 @@ public class SystemService {
         return project;
     }
 
+    /**
+     * Vrati seznam projektu serazeny podle ID.
+     */
     public List<Project> getProjects() {
         return data.getProjects().stream()
             .sorted(Comparator.comparingInt(Project::getId))
             .collect(Collectors.toList());
     }
 
+    /**
+     * Upravi projekt podle ID.
+     */
     public boolean updateProject(int id, String name, String description) {
         Optional<Project> found = data.getProjects().stream()
             .filter(p -> p.getId() == id)
@@ -164,17 +230,24 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Smaze projekt a vsechny jeho ukoly.
+     */
     public boolean deleteProject(int id) {
         boolean removed = data.getProjects().removeIf(p -> p.getId() == id);
         if (!removed) {
             return false;
         }
 
+        // Kdyz projekt zmizi, jeho ukoly uz nedavaji smysl.
         data.getTasks().removeIf(t -> t.getProjectId() == id);
         save();
         return true;
     }
 
+    /**
+     * Priradi pracovnika do projektu.
+     */
     public boolean assignEmployeeToProject(int projectId, int employeeId) {
         Optional<Project> projectOpt = data.getProjects().stream()
             .filter(p -> p.getId() == projectId)
@@ -183,11 +256,14 @@ public class SystemService {
             .filter(e -> e.getId() == employeeId)
             .findFirst();
 
+        // Musi existovat projekt i pracovnik.
         if (projectOpt.isEmpty() || employeeOpt.isEmpty()) {
             return false;
         }
 
         Project project = projectOpt.get();
+
+        // Nepridavame duplicitni prirazeni.
         if (!project.getEmployeeIds().contains(employeeId)) {
             project.getEmployeeIds().add(employeeId);
             save();
@@ -195,12 +271,17 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Prida ukol do projektu, volitelne i s prirazenym pracovnikem.
+     */
     public Task addTask(int projectId, String title, String description, Integer assignedEmployeeId) {
+        // Bez existujiciho projektu nelze ukol vytvorit.
         boolean projectExists = data.getProjects().stream().anyMatch(p -> p.getId() == projectId);
         if (!projectExists) {
             return null;
         }
 
+        // Pokud je zadany pracovnik, musi take existovat.
         if (assignedEmployeeId != null) {
             boolean employeeExists = data.getEmployees().stream().anyMatch(e -> e.getId() == assignedEmployeeId);
             if (!employeeExists) {
@@ -215,6 +296,9 @@ public class SystemService {
         return task;
     }
 
+    /**
+     * Vrati ukoly jen pro jeden projekt.
+     */
     public List<Task> getTasksForProject(int projectId) {
         return data.getTasks().stream()
             .filter(t -> t.getProjectId() == projectId)
@@ -222,12 +306,18 @@ public class SystemService {
             .collect(Collectors.toList());
     }
 
+    /**
+     * Vrati vsechny ukoly bez filtru.
+     */
     public List<Task> getAllTasks() {
         return data.getTasks().stream()
             .sorted(Comparator.comparingInt(Task::getId))
             .collect(Collectors.toList());
     }
 
+    /**
+     * Oznaci ukol jako hotovy/nehotovy.
+     */
     public boolean markTaskDone(int taskId, boolean done) {
         Optional<Task> found = data.getTasks().stream()
             .filter(t -> t.getId() == taskId)
@@ -242,6 +332,9 @@ public class SystemService {
         return true;
     }
 
+    /**
+     * Smaze ukol podle ID.
+     */
     public boolean deleteTask(int taskId) {
         boolean removed = data.getTasks().removeIf(t -> t.getId() == taskId);
         if (removed) {
@@ -250,6 +343,9 @@ public class SystemService {
         return removed;
     }
 
+    /**
+     * Prida zaznam dochazky.
+     */
     public AttendanceRecord addAttendance(int employeeId, LocalDate date, boolean present) {
         boolean employeeExists = data.getEmployees().stream().anyMatch(e -> e.getId() == employeeId);
         if (!employeeExists) {
@@ -263,12 +359,18 @@ public class SystemService {
         return record;
     }
 
+    /**
+     * Vrati vsechny zaznamy dochazky.
+     */
     public List<AttendanceRecord> getAttendanceRecords() {
         return data.getAttendanceRecords().stream()
             .sorted(Comparator.comparingInt(AttendanceRecord::getId))
             .collect(Collectors.toList());
     }
 
+    /**
+     * Vrati jen polozky, ktere maji nizky stav.
+     */
     public List<InventoryItem> getLowStockItems(int threshold) {
         return data.getInventoryItems().stream()
             .filter(i -> i.getQuantity() < threshold)
@@ -276,6 +378,9 @@ public class SystemService {
             .collect(Collectors.toList());
     }
 
+    /**
+     * Vytvori jednoduche textove statistiky: "pozice: pocet".
+     */
     public List<String> getEmployeeCountByPosition() {
         List<String> result = new ArrayList<>();
         data.getEmployees().stream()

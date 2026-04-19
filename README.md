@@ -45,15 +45,3 @@ Minimalni 3 vrstvy:
 Data se ukladaji do souboru:
 
 - data/system-data.ser
-
-## Spusteni
-
-1. Build + test:
-
-mvn test
-
-2. Spusteni aplikace:
-
-mvn -q exec:java -Dexec.mainClass=com.firma.App
-
-Poznamka: pokud nemas plugin exec, muzes spustit i pres IDE nebo vytvorit jar.

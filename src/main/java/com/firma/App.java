@@ -14,14 +14,30 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Scanner;
 
+/**
+ * Hlavni trida konzolove aplikace.
+ *
+ * Tady je uzivatelske menu a cteni vstupu z klavesnice.
+ */
 public class App {
+
+    /**
+     * Start programu.
+     */
     public static void main(String[] args) {
+        // Nastavime cestu k datovemu souboru.
         FileDatabase database = new FileDatabase(Paths.get("data/system-data.ser"));
+
+        // Vytvorime service vrstvu, ktera drzi logiku cele aplikace.
         SystemService service = new SystemService(database);
 
+        // Scanner cte text ze standardniho vstupu (klavesnice).
         Scanner scanner = new Scanner(System.in);
+
+        // Ridici promenna hlavni smycky menu.
         boolean running = true;
 
+        // Hlavni menu bezi, dokud uzivatel neda volbu 0.
         while (running) {
             System.out.println("\n=== PODNIKOVY SYSTEM ===");
             System.out.println("1. Evidence pracovniku");
@@ -32,6 +48,7 @@ public class App {
             System.out.println("0. Konec");
             int choice = readInt(scanner, "Vyber: ");
 
+            // Podle volby spustime prislusne submenu.
             switch (choice) {
                 case 1 -> employeeMenu(scanner, service);
                 case 2 -> inventoryMenu(scanner, service);
@@ -46,6 +63,9 @@ public class App {
         System.out.println("Aplikace ukoncena.");
     }
 
+    /**
+     * Submenu pro evidenci pracovniku.
+     */
     private static void employeeMenu(Scanner scanner, SystemService service) {
         System.out.println("\n--- Evidence pracovniku ---");
         System.out.println("1. Pridat");
@@ -82,6 +102,9 @@ public class App {
         }
     }
 
+    /**
+     * Submenu pro spravu skladovych polozek.
+     */
     private static void inventoryMenu(Scanner scanner, SystemService service) {
         System.out.println("\n--- Sprava zasob ---");
         System.out.println("1. Pridat");
@@ -120,6 +143,9 @@ public class App {
         }
     }
 
+    /**
+     * Submenu pro projekty a ukoly.
+     */
     private static void projectMenu(Scanner scanner, SystemService service) {
         System.out.println("\n--- Projekty a ukoly ---");
         System.out.println("1. Pridat projekt");
@@ -186,6 +212,9 @@ public class App {
         }
     }
 
+    /**
+     * Submenu pro dochazku.
+     */
     private static void attendanceMenu(Scanner scanner, SystemService service) {
         System.out.println("\n--- Dochazka ---");
         System.out.println("1. Zapsat dochazku");
@@ -205,6 +234,9 @@ public class App {
         }
     }
 
+    /**
+     * Jednoduche textove reporty (male "grafy").
+     */
     private static void reportMenu(SystemService service) {
         System.out.println("\n--- Reporty ---");
         System.out.println("Pocty pracovniku podle pozice:");
@@ -213,6 +245,8 @@ public class App {
             String[] parts = row.split(":");
             String position = parts[0].trim();
             int count = Integer.parseInt(parts[1].trim());
+
+            // Vykreslime # tolikrat, kolik je lidi na pozici.
             System.out.println(position + " " + "#".repeat(Math.max(0, count)) + " (" + count + ")");
         }
 
@@ -228,6 +262,9 @@ public class App {
         }
     }
 
+    /**
+     * Univerzalni vypis Listu do konzole.
+     */
     private static void printList(List<?> list) {
         if (list.isEmpty()) {
             System.out.println("Zadne zaznamy.");
@@ -239,6 +276,10 @@ public class App {
         }
     }
 
+    /**
+     * Bezpecne cteni celeho cisla.
+     * Kdyz uzivatel zada neco spatne, pta se to znovu.
+     */
     private static int readInt(Scanner scanner, String label) {
         while (true) {
             System.out.print(label);
@@ -251,6 +292,9 @@ public class App {
         }
     }
 
+    /**
+     * Bezpecne cteni desetinneho cisla.
+     */
     private static double readDouble(Scanner scanner, String label) {
         while (true) {
             System.out.print(label);
@@ -263,11 +307,17 @@ public class App {
         }
     }
 
+    /**
+     * Nacte textovy retezec a oreze mezery na zacatku a konci.
+     */
     private static String readLine(Scanner scanner, String label) {
         System.out.print(label);
         return scanner.nextLine().trim();
     }
 
+    /**
+     * Bezpecne cteni data ve formatu YYYY-MM-DD.
+     */
     private static LocalDate readDate(Scanner scanner, String label) {
         while (true) {
             System.out.print(label);
